@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { APPA_OUTLINE } from "./appa-outline.js";
 
 /* =========================================================
    MORE AVATAR: THE LAST AIRBENDER NODS
@@ -11,90 +12,26 @@ import * as THREE from "three";
 
 const CIRCLE = new THREE.CircleGeometry(1, 28);
 
-/* ---------- sky bison: Appa's shape as a moonlit silhouette (facing left) ----------
-   A huge loaf-shaped body with a gentle hump, a big round head that flows
-   into it with a broad flat snout, two horns sweeping back, six short stumpy
-   legs, fluffy fur along the back and belly, and his wide flat beaver tail. */
+/* ---------- sky bison: Appa as a moonlit silhouette ----------
+   The outline is traced 1:1 from a reference silhouette by
+   tools/trace_silhouette.py (see appa-outline.js), then mirrored so he
+   faces the way he flies. A lighter copy sits just behind it toward the
+   moon, so a thin moonlit rim shows along his edge. */
 function makeBison() {
   const g = new THREE.Group();
-  const D = new THREE.MeshBasicMaterial({ color: 0x15143a });
-  const L = new THREE.MeshBasicMaterial({ color: 0x3f3878 });
-  // every piece is drawn twice: a lighter copy nudged toward the moon sits behind,
-  // so only a thin moonlit rim shows along the outline
-  const add = (geo, x = 0, y = 0, z = 0, parent = g, sx = 1, sy = 1) => {
-    const rim = new THREE.Mesh(geo, L);
-    rim.position.set(x + 0.0013, y + 0.0013, z - 0.001); rim.scale.set(sx, sy, 1);
-    const m = new THREE.Mesh(geo, D);
-    m.position.set(x, y, z); m.scale.set(sx, sy, 1);
-    parent.add(rim, m);
-    return m;
-  };
-  const shape = (draw) => { const s = new THREE.Shape(); draw(s); return new THREE.ShapeGeometry(s, 16); };
-
-  // body + head outline, one smooth path
-  add(shape((s) => {
-    s.moveTo(-0.07, -0.004);                                                   // front of the snout
-    s.bezierCurveTo(-0.071, 0.005, -0.066, 0.012, -0.058, 0.015);              // up the face
-    s.bezierCurveTo(-0.052, 0.019, -0.045, 0.019, -0.04, 0.018);               // top of the head
-    s.bezierCurveTo(-0.025, 0.026, 0.012, 0.029, 0.036, 0.023);                // the long back, a gentle hump
-    s.bezierCurveTo(0.052, 0.019, 0.06, 0.006, 0.057, -0.008);                 // round rump
-    s.bezierCurveTo(0.053, -0.022, 0.03, -0.029, 0.0, -0.03);                  // belly, hanging low
-    s.bezierCurveTo(-0.03, -0.03, -0.046, -0.025, -0.054, -0.019);             // chest
-    s.bezierCurveTo(-0.06, -0.016, -0.066, -0.014, -0.069, -0.011);            // chin
-    s.bezierCurveTo(-0.071, -0.009, -0.071, -0.006, -0.07, -0.004);            // under the snout
-  }));
-  // fluffy fur tufts along the back, the belly and the cheek
-  const tuft = new THREE.CircleGeometry(1, 16);
-  // a big round head
-  add(tuft, -0.054, 0.002, 0.0006, g, 0.0175, 0.0165);
-  // soft fur bumps along the back (small, so the outline stays clean)
-  for (let i = 0; i < 4; i++) {
-    const x = -0.024 + i * 0.019;
-    const top = 0.0205 + Math.sin(((x + 0.035) / 0.075) * Math.PI) * 0.005;
-    add(tuft, x, top, 0.0004, g, 0.007, 0.0034); // wide, low tufts: fluffy but smooth
-  }
-  // shaggy fur at the bottom of the belly, between the legs
-  for (let i = 0; i < 6; i++) add(tuft, -0.03 + i * 0.012, -0.027 - (i % 2) * 0.0015, 0.0004, g, 0.0042, 0.003);
-  // cheek fluff under the head
-  add(tuft, -0.05, -0.014, 0.0004, g, 0.0065, 0.005);
-  // horns sweeping back from the top of the head (the far one a little behind)
-  const horn = shape((s) => {
-    s.moveTo(0, 0);
-    s.quadraticCurveTo(-0.003, 0.011, 0.01, 0.016);
-    s.quadraticCurveTo(0.004, 0.009, 0.004, 0);
+  const WIDTH = 0.13; // scene units, before the layout scale
+  const shape = new THREE.Shape();
+  APPA_OUTLINE.forEach(([x, y], i) => {
+    const px = -x * WIDTH, py = y * WIDTH; // mirror: face left
+    i ? shape.lineTo(px, py) : shape.moveTo(px, py);
   });
-  add(horn, -0.05, 0.015, -0.0008);
-  add(horn, -0.045, 0.017, 0.0006);
-  // six short stumpy legs: three on the near side, three behind
-  const legGeo = shape((s) => {
-    s.moveTo(-0.0052, 0.004);
-    s.lineTo(-0.0056, -0.016);
-    s.quadraticCurveTo(-0.0062, -0.022, 0, -0.022);   // a wide, round foot
-    s.quadraticCurveTo(0.0064, -0.022, 0.0058, -0.016);
-    s.lineTo(0.0052, 0.004);
-  });
-  const legs = [];
-  [-0.038, -0.002, 0.034].forEach((x, i) => {
-    for (const far of [1, 0]) {
-      const pivot = new THREE.Group();
-      pivot.position.set(x + far * 0.007, -0.021 + far * 0.002, far ? -0.003 : 0.0008);
-      add(legGeo, 0, 0, 0, pivot);
-      add(tuft, 0, -0.004, 0.0003, pivot, 0.0064, 0.0034); // fluffy "knee"
-      g.add(pivot);
-      legs.push({ pivot, phase: i * 1.3 + far * 0.6 });
-    }
-  });
-  // the wide, flat beaver tail, pivoting at the rump
-  const tail = new THREE.Group();
-  add(shape((s) => {
-    s.moveTo(0, 0.006);
-    s.bezierCurveTo(0.012, 0.007, 0.026, 0.011, 0.036, 0.009);
-    s.bezierCurveTo(0.046, 0.007, 0.046, -0.007, 0.036, -0.008);
-    s.bezierCurveTo(0.026, -0.009, 0.012, -0.006, 0, -0.006);
-  }), 0, 0, 0, tail);
-  tail.position.set(0.052, 0.004, -0.0005);
-  g.add(tail);
-  g.userData = { tail, legs };
+  const geo = new THREE.ShapeGeometry(shape);
+  const rim = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: 0x3f3878 }));
+  rim.position.set(0.0011, 0.0011, -0.0005);
+  const body = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: 0x15143a }));
+  g.add(rim, body);
+  // no separate tail or legs: the traced outline is one piece
+  g.userData = { tail: new THREE.Group(), legs: [] };
   return g;
 }
 
