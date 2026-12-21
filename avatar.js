@@ -11,47 +11,88 @@ import * as THREE from "three";
 
 const CIRCLE = new THREE.CircleGeometry(1, 28);
 
-/* ---------- sky bison (silhouette facing left) ---------- */
+/* ---------- sky bison: Appa's shape as a moonlit silhouette (facing left) ----------
+   A huge loaf-shaped body with a gentle hump, a big round head that flows
+   into it with a broad flat snout, two horns sweeping back, six short stumpy
+   legs, fluffy fur along the back and belly, and his wide flat beaver tail. */
 function makeBison() {
   const g = new THREE.Group();
-  const D = new THREE.MeshBasicMaterial({ color: 0x16153a });
-  const L = new THREE.MeshBasicMaterial({ color: 0x3d3676 });
-  const blob = (x, y, rx, ry, z = 0) => {
-    const rim = new THREE.Mesh(CIRCLE, L);
-    rim.scale.set(rx, ry, 1); rim.position.set(x + 0.0016, y + 0.0016, z - 0.001);
-    const m = new THREE.Mesh(CIRCLE, D);
-    m.scale.set(rx, ry, 1); m.position.set(x, y, z);
-    g.add(rim, m);
+  const D = new THREE.MeshBasicMaterial({ color: 0x15143a });
+  const L = new THREE.MeshBasicMaterial({ color: 0x3f3878 });
+  // every piece is drawn twice: a lighter copy nudged toward the moon sits behind,
+  // so only a thin moonlit rim shows along the outline
+  const add = (geo, x = 0, y = 0, z = 0, parent = g, sx = 1, sy = 1) => {
+    const rim = new THREE.Mesh(geo, L);
+    rim.position.set(x + 0.0013, y + 0.0013, z - 0.001); rim.scale.set(sx, sy, 1);
+    const m = new THREE.Mesh(geo, D);
+    m.position.set(x, y, z); m.scale.set(sx, sy, 1);
+    parent.add(rim, m);
+    return m;
   };
-  // big fluffy body
-  blob(0, 0, 0.046, 0.022);
-  for (let i = 0; i < 7; i++) blob(-0.036 + i * 0.012, 0.014 + Math.sin(i * 1.7) * 0.003, 0.011, 0.009);
-  // head with a little flat nose
-  blob(-0.05, 0.002, 0.017, 0.015);
-  blob(-0.063, -0.003, 0.008, 0.006);
-  // horns
-  for (const dy of [0.012, 0.009]) {
-    const horn = new THREE.Mesh(new THREE.PlaneGeometry(0.012, 0.0028), D);
-    horn.position.set(-0.044, dy + 0.004, 0.001);
-    horn.rotation.z = -0.6;
-    g.add(horn);
+  const shape = (draw) => { const s = new THREE.Shape(); draw(s); return new THREE.ShapeGeometry(s, 16); };
+
+  // body + head outline, one smooth path
+  add(shape((s) => {
+    s.moveTo(-0.07, -0.004);                                                   // front of the snout
+    s.bezierCurveTo(-0.071, 0.005, -0.066, 0.012, -0.058, 0.015);              // up the face
+    s.bezierCurveTo(-0.052, 0.019, -0.045, 0.019, -0.04, 0.018);               // top of the head
+    s.bezierCurveTo(-0.025, 0.026, 0.012, 0.029, 0.036, 0.023);                // the long back, a gentle hump
+    s.bezierCurveTo(0.052, 0.019, 0.06, 0.006, 0.057, -0.008);                 // round rump
+    s.bezierCurveTo(0.053, -0.022, 0.03, -0.029, 0.0, -0.03);                  // belly, hanging low
+    s.bezierCurveTo(-0.03, -0.03, -0.046, -0.025, -0.054, -0.019);             // chest
+    s.bezierCurveTo(-0.06, -0.016, -0.066, -0.014, -0.069, -0.011);            // chin
+    s.bezierCurveTo(-0.071, -0.009, -0.071, -0.006, -0.07, -0.004);            // under the snout
+  }));
+  // fluffy fur tufts along the back, the belly and the cheek
+  const tuft = new THREE.CircleGeometry(1, 16);
+  // a big round head
+  add(tuft, -0.054, 0.002, 0.0006, g, 0.0175, 0.0165);
+  // soft fur bumps along the back (small, so the outline stays clean)
+  for (let i = 0; i < 4; i++) {
+    const x = -0.024 + i * 0.019;
+    const top = 0.0205 + Math.sin(((x + 0.035) / 0.075) * Math.PI) * 0.005;
+    add(tuft, x, top, 0.0004, g, 0.007, 0.0034); // wide, low tufts: fluffy but smooth
   }
-  // six stubby legs
+  // shaggy fur at the bottom of the belly, between the legs
+  for (let i = 0; i < 6; i++) add(tuft, -0.03 + i * 0.012, -0.027 - (i % 2) * 0.0015, 0.0004, g, 0.0042, 0.003);
+  // cheek fluff under the head
+  add(tuft, -0.05, -0.014, 0.0004, g, 0.0065, 0.005);
+  // horns sweeping back from the top of the head (the far one a little behind)
+  const horn = shape((s) => {
+    s.moveTo(0, 0);
+    s.quadraticCurveTo(-0.003, 0.011, 0.01, 0.016);
+    s.quadraticCurveTo(0.004, 0.009, 0.004, 0);
+  });
+  add(horn, -0.05, 0.015, -0.0008);
+  add(horn, -0.045, 0.017, 0.0006);
+  // six short stumpy legs: three on the near side, three behind
+  const legGeo = shape((s) => {
+    s.moveTo(-0.0052, 0.004);
+    s.lineTo(-0.0056, -0.016);
+    s.quadraticCurveTo(-0.0062, -0.022, 0, -0.022);   // a wide, round foot
+    s.quadraticCurveTo(0.0064, -0.022, 0.0058, -0.016);
+    s.lineTo(0.0052, 0.004);
+  });
   const legs = [];
-  for (let i = 0; i < 6; i++) {
-    const leg = new THREE.Mesh(CIRCLE, D);
-    leg.scale.set(0.005, 0.008, 1);
-    leg.position.set(-0.03 + (i % 3) * 0.026 + (i > 2 ? 0.006 : 0), -0.02, i > 2 ? -0.002 : 0.001);
-    g.add(leg);
-    legs.push(leg);
-  }
-  // wide flat tail that slowly paddles the air
+  [-0.038, -0.002, 0.034].forEach((x, i) => {
+    for (const far of [1, 0]) {
+      const pivot = new THREE.Group();
+      pivot.position.set(x + far * 0.007, -0.021 + far * 0.002, far ? -0.003 : 0.0008);
+      add(legGeo, 0, 0, 0, pivot);
+      add(tuft, 0, -0.004, 0.0003, pivot, 0.0064, 0.0034); // fluffy "knee"
+      g.add(pivot);
+      legs.push({ pivot, phase: i * 1.3 + far * 0.6 });
+    }
+  });
+  // the wide, flat beaver tail, pivoting at the rump
   const tail = new THREE.Group();
-  const t = new THREE.Mesh(CIRCLE, D);
-  t.scale.set(0.022, 0.006, 1);
-  t.position.x = 0.02;
-  tail.add(t);
-  tail.position.set(0.042, 0.002, 0);
+  add(shape((s) => {
+    s.moveTo(0, 0.006);
+    s.bezierCurveTo(0.012, 0.007, 0.026, 0.011, 0.036, 0.009);
+    s.bezierCurveTo(0.046, 0.007, 0.046, -0.007, 0.036, -0.008);
+    s.bezierCurveTo(0.026, -0.009, 0.012, -0.006, 0, -0.006);
+  }), 0, 0, 0, tail);
+  tail.position.set(0.052, 0.004, -0.0005);
   g.add(tail);
   g.userData = { tail, legs };
   return g;
@@ -74,7 +115,7 @@ function makeLanterns(uniforms, count = 16) {
       void main() {
         vLife = aLife;
         vFlick = 0.85 + 0.15 * sin(uTime * (5.0 + aSeed) + aSeed * 10.0);
-        gl_PointSize = 46.0 * uPixelRatio;
+        gl_PointSize = 72.0 * uPixelRatio;
         gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
       }`,
     fragmentShader: /* glsl */ `
@@ -82,14 +123,26 @@ function makeLanterns(uniforms, count = 16) {
       void main() {
         vec2 p = gl_PointCoord - 0.5;
         p.y = -p.y;
-        // rounded paper body, a little wider at the top
-        vec2 q = vec2(abs(p.x) * (1.0 + p.y * 0.6), p.y);
-        float body = smoothstep(0.02, 0.0, max(q.x - 0.14, abs(q.y) - 0.19));
-        float inner = smoothstep(0.15, 0.0, length(p - vec2(0.0, -0.06)));
-        float halo = exp(-length(p) * 6.0) * 0.55;
-        vec3 col = mix(vec3(1.0, 0.55, 0.25), vec3(1.0, 0.85, 0.55), inner);
-        float a = (body * (0.55 + inner * 0.6) + halo) * vLife * vFlick;
-        gl_FragColor = vec4(col * a, a);
+        // a smooth rounded paper lantern: wider at the shoulders, tapering to the
+        // open bottom where the flame sits. Soft edges, no hard corners.
+        float y = p.y / 0.2;                                  // -1 bottom .. 1 top
+        float halfW = 0.135 * (1.0 - 0.22 * y * y) * (1.0 + 0.12 * y);
+        float sx = abs(p.x) / max(halfW, 0.001);
+        float shape = max(sx, abs(y));                         // squircle-ish
+        shape = pow(pow(sx, 4.0) + pow(abs(y), 4.0), 0.25);
+        float edge = fwidth(shape) * 1.5 + 0.02;
+        float body = smoothstep(1.0, 1.0 - edge, shape);
+        // the paper glows brightest just above the flame, dimmer at the top
+        float warm = smoothstep(1.0, -0.8, y);
+        float flame = exp(-length((p - vec2(0.0, -0.14)) * vec2(14.0, 9.0)));
+        // faint vertical ribs and a darker rim at the top
+        float ribs = 1.0 - 0.12 * smoothstep(0.6, 1.0, cos(p.x / max(halfW, 0.001) * 4.7) * 0.5 + 0.5);
+        float topRim = smoothstep(0.78, 0.9, y) * 0.45;
+        vec3 paper = mix(vec3(0.95, 0.42, 0.2), vec3(1.0, 0.78, 0.45), warm) * ribs * (1.0 - topRim);
+        vec3 col = paper * body * 0.72 + vec3(1.0, 0.85, 0.55) * flame * 0.9;
+        float halo = exp(-length(p * vec2(1.0, 0.8)) * 7.0) * 0.45;
+        float a = clamp(body * (0.5 + warm * 0.45) + flame + halo, 0.0, 1.0) * vLife * vFlick;
+        gl_FragColor = vec4((col + vec3(1.0, 0.5, 0.2) * halo * 0.7) * vLife * vFlick, a);
       }`,
   });
   const points = new THREE.Points(geo, mat);
@@ -225,7 +278,7 @@ export function createAvatarExtras(env) {
         bison.position.y = moon.position.y + 0.015 + Math.sin(bisonT * 0.8) * 0.012 - (p - 0.5) * 0.04;
         bison.rotation.z = Math.sin(bisonT * 0.8 + 1) * 0.04;
         bison.userData.tail.rotation.z = Math.sin(bisonT * 2.2) * 0.35;
-        bison.userData.legs.forEach((l, i) => (l.position.y = -0.02 + Math.sin(bisonT * 2 + i) * 0.0015));
+        bison.userData.legs.forEach((l) => (l.pivot.rotation.z = Math.sin(bisonT * 1.6 + l.phase) * 0.14));
         if (p >= 1) { bisonT = -1; bison.visible = false; nextBison = 70 + Math.random() * 50; }
       }
 
