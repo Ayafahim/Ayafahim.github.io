@@ -102,14 +102,41 @@ function showCount(pop) {
 }
 showCount(false);
 
+/* ---------- Waterbending: press on the koi pond and drag ---------- */
+const sceneBusy = (e) => panels.isOpen || domain.active || !introDone || e.target.closest?.("button, a, .panel-backdrop");
+let bendFrom = null, suppressClick = false;
+window.addEventListener("pointerdown", (e) => {
+  if (sceneBusy(e)) return;
+  const w = toWorld(e.clientX, e.clientY);
+  if (!world.pondHit(w.x, w.y)) return;
+  bendFrom = { x: e.clientX, y: e.clientY };
+  world.startBend(w.x, w.y);
+  document.body.style.cursor = "grabbing";
+});
+window.addEventListener("pointermove", (e) => {
+  if (!bendFrom) return;
+  const w = toWorld(e.clientX, e.clientY);
+  world.bendTo(w.x, w.y);
+});
+window.addEventListener("pointerup", (e) => {
+  if (!bendFrom) return;
+  suppressClick = Math.hypot(e.clientX - bendFrom.x, e.clientY - bendFrom.y) > 8;
+  bendFrom = null;
+  world.endBend();
+  document.body.style.cursor = "";
+});
+// the four elements (typed words) shouldn't fire while a panel or the intro is up
+world.setBlocked(() => panels.isOpen || domain.active || !introDone);
+
 /* ---------- Clicks / taps on the scene ---------- */
 let moonClicks = 0, moonTimer = null;
 window.addEventListener("click", (e) => {
+  if (suppressClick) { suppressClick = false; return; } // that was a waterbending drag
   if (panels.isOpen || domain.active || e.target.closest("button, a, .panel-backdrop")) return;
   if (!introDone) { skipIntro(); return; }
   const w = toWorld(e.clientX, e.clientY);
 
-  // 1) fireflies  2) forest spirits  3) constellations  4) the moon
+  // 1) fireflies  2) forest spirits  3) the pond  4) constellations  5) the moon
   if (world.catchFirefly(w.x, w.y)) {
     caught++;
     try { localStorage.setItem("fireflies", caught); } catch {}
@@ -117,6 +144,7 @@ window.addEventListener("click", (e) => {
     return;
   }
   if (world.pokeSpirit(w.x, w.y)) return;
+  if (world.pondHit(w.x, w.y)) return; // the press already made a ripple
   pick(e.clientX, e.clientY);
   if (hovered >= 0) { panels.open("project", hovered); return; }
   if (overMoon) {

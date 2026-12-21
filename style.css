@@ -60,7 +60,7 @@ button { font: inherit; color: inherit; background: none; border: none; cursor: 
 
 /* live Copenhagen line: warm white with a soft dark halo so it reads on both the pink dusk and the dark night */
 .live-status {
-  display: inline-block; margin-top: 14px !important; padding: 5px 12px; border-radius: 999px;
+  display: inline-block; margin-top: 14px !important; padding: 5px 12px; border-radius: 14px;
   font-size: 14px !important; font-weight: 500; letter-spacing: 0.4px; color: #fff4e8 !important;
   background: rgba(20, 14, 48, 0.32); backdrop-filter: blur(6px);
   text-shadow: 0 1px 6px rgba(15, 10, 40, 0.6);
@@ -118,6 +118,52 @@ body:not(.intro-done) .hint, body:not(.intro-done) #labels { visibility: hidden;
 }
 .domain-name { margin-top: 4px; font-size: clamp(16px, 2.4vw, 28px); letter-spacing: 10px; text-transform: uppercase; color: #d6c8ff; text-shadow: 0 0 16px #9a6bff; }
 #sky.domain-flash { animation: flash 0.6s ease; }
+
+/* ===== The four elements ===== */
+.element-fx { position: fixed; inset: 0; z-index: 7; pointer-events: none; overflow: hidden; }
+.element-fx[hidden] { display: none; }
+.element-glyph {
+  position: absolute; left: 50%; top: 42%; transform: translate(-50%, -50%); opacity: 0;
+  font-family: "Zen Maru Gothic", serif; font-size: clamp(90px, 16vw, 220px); line-height: 1;
+}
+.element-glyph.show { animation: glyph 2.6s ease forwards; }
+@keyframes glyph {
+  0% { opacity: 0; transform: translate(-50%, -40%) scale(0.85); filter: blur(12px); }
+  25% { opacity: 0.85; transform: translate(-50%, -50%) scale(1); filter: none; }
+  70% { opacity: 0.7; }
+  100% { opacity: 0; transform: translate(-50%, -58%) scale(1.08); filter: blur(6px); }
+}
+.element-glyph.water { color: #bfe6ff; text-shadow: 0 0 30px #5fb4ff, 0 0 70px #3f7dff; }
+.element-glyph.earth { color: #d9cba4; text-shadow: 0 0 30px #9a8a5a, 0 0 60px #5b6b3a; }
+.element-glyph.fire { color: #ffd09a; text-shadow: 0 0 30px #ff6a2a, 0 0 70px #ff3d1a; }
+.element-glyph.air { color: #f4f1ff; text-shadow: 0 0 30px #c9d6ff, 0 0 60px #fff3c4; }
+
+.element-finale {
+  position: absolute; left: 0; right: 0; top: 24%; text-align: center; opacity: 0;
+  font-size: clamp(18px, 2.6vw, 32px); letter-spacing: 8px; color: #fff8ec; text-shadow: 0 0 18px rgba(180, 210, 255, 0.8);
+}
+.element-finale.show { animation: finale 6.5s ease forwards; }
+@keyframes finale { 0% { opacity: 0; letter-spacing: 2px; } 15% { opacity: 1; } 80% { opacity: 1; } 100% { opacity: 0; letter-spacing: 12px; } }
+
+.wind-lines { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; }
+.wind-lines path { fill: none; stroke: rgba(240, 244, 255, 0.55); stroke-width: 2.5; stroke-linecap: round; stroke-dasharray: 260 1400; stroke-dashoffset: 1660; }
+.element-fx.wind .wind-lines { animation: wind-show 3.2s ease forwards; }
+.element-fx.wind .wind-lines path { animation: wind-dash 1.6s ease-in-out forwards; }
+.element-fx.wind .wind-lines path:nth-child(2) { animation-delay: 0.25s; }
+.element-fx.wind .wind-lines path:nth-child(3) { animation-delay: 0.5s; }
+.element-fx.wind .wind-lines path:nth-child(4) { animation-delay: 0.9s; }
+.element-fx.wind .wind-lines path:nth-child(5) { animation-delay: 1.2s; }
+@keyframes wind-show { 0%, 100% { opacity: 0; } 10%, 80% { opacity: 1; } }
+@keyframes wind-dash { to { stroke-dashoffset: 0; } }
+
+#sky.quake { animation: quake 0.7s ease; }
+@keyframes quake {
+  0%, 100% { transform: none; }
+  10% { transform: translate(-6px, 3px); } 25% { transform: translate(5px, -4px); }
+  40% { transform: translate(-4px, 2px); } 60% { transform: translate(3px, -2px); } 80% { transform: translate(-1px, 1px); }
+}
+#sky.avatar-state { animation: avatar-state 1.8s ease; }
+@keyframes avatar-state { 0% { filter: none; } 20% { filter: brightness(1.9) saturate(0.6) hue-rotate(-15deg); } 100% { filter: none; } }
 @keyframes flash { 0% { filter: brightness(2.4) saturate(1.5); } 100% { filter: none; } }
 
 .hint {
@@ -220,7 +266,7 @@ body:not(.intro-done) .hint, body:not(.intro-done) #labels { visibility: hidden;
   .hero { left: 20px; right: 20px; bottom: 22vh; }
   .pill { white-space: nowrap; }
   #labels span { font-size: 9px; letter-spacing: 1.5px; white-space: normal; width: 110px; text-align: center; line-height: 1.4; }
-  .hint { font-size: 11px; }
+  .hint { font-size: 11px; white-space: normal; width: 90vw; text-align: center; line-height: 1.5; }
   .panel { padding: 26px 22px; }
 }
 

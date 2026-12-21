@@ -35,7 +35,7 @@ export const site = {
     },
     {
       name: "Avatar Network Analysis",
-      description: "Mapping character relationships and emotions in Avatar: The Last Airbender with social network and sentiment analysis across every episode.",
+      description: "Mapping character relationships and emotions in Avatar: The Last Airbender with social network and sentiment analysis across every episode. (Psst: try typing the name of an element.)",
       tags: ["Python", "pandas", "NetworkX", "matplotlib"],
       link: "https://github.com/Ayafahim/avatar_project",
       x: 0.05, y: 0.62,

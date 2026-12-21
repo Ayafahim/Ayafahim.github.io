@@ -17,43 +17,73 @@ export function createFireflies(uniforms, hillY, count = 70) {
     return { x, y: hillY(x) + Math.random() * 0.22 - 0.05 };
   };
 
+  // about 1 in 6 fireflies is a "big bright" one: larger, stronger glow, a warmer gold
+  const big = new Float32Array(count);
   for (let i = 0; i < count; i++) {
     const home = spawnSpot();
     flies.push({ home, x: home.x, y: home.y, vx: 0, vy: 0, s: Math.random() * 100, state: "free", timer: 0, vis: 1 });
     seed[i] = flies[i].s;
+    big[i] = i % 6 === 0 ? 1 : 0;
   }
 
   const geo = new THREE.BufferGeometry();
   geo.setAttribute("position", new THREE.BufferAttribute(pos, 3).setUsage(THREE.DynamicDrawUsage));
   geo.setAttribute("aGlow", new THREE.BufferAttribute(glow, 1).setUsage(THREE.DynamicDrawUsage));
   geo.setAttribute("aSeed", new THREE.BufferAttribute(seed, 1));
+  geo.setAttribute("aBig", new THREE.BufferAttribute(big, 1));
   const mat = new THREE.ShaderMaterial({
     uniforms, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
     vertexShader: /* glsl */ `
-      attribute float aSeed, aGlow; uniform float uTime, uPixelRatio, uRain;
-      varying float vGlow;
+      attribute float aSeed, aGlow, aBig; uniform float uTime, uPixelRatio, uRain;
+      varying float vGlow; varying float vBig; varying float vGroup;
       void main() {
-        float pulse = 0.5 + 0.5 * sin(uTime * (1.2 + fract(aSeed) * 1.5) + aSeed);
-        vGlow = mix(pulse, 1.0, clamp(aGlow - 1.0, 0.0, 1.0)) * min(aGlow, 1.0) * (1.0 - uRain * 0.7) + max(aGlow - 1.0, 0.0);
-        gl_PointSize = (14.0 + 16.0 * vGlow) * uPixelRatio;
+        vGroup = mod(float(gl_VertexID), 2.0);
+        // big ones pulse more slowly and never fade all the way down
+        float pulse = 0.5 + 0.5 * sin(uTime * (1.2 + fract(aSeed) * 1.5) * (1.0 - aBig * 0.45) + aSeed);
+        pulse = mix(pulse, 0.55 + 0.45 * pulse, aBig);
+        vGlow = mix(pulse, 1.0, clamp(aGlow - 1.0, 0.0, 1.0)) * min(aGlow, 1.0) * (1.0 - uRain * 0.6) + max(aGlow - 1.0, 0.0);
+        vBig = aBig;
+        gl_PointSize = (14.0 + 16.0 * vGlow) * (1.0 + aBig * 1.1) * uPixelRatio;
         gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
       }`,
     fragmentShader: /* glsl */ `
-      varying float vGlow;
+      uniform float uFire;
+      varying float vGlow; varying float vBig; varying float vGroup;
       void main() {
         float d = length(gl_PointCoord - 0.5) * 2.0;
-        float a = (pow(max(1.0 - d, 0.0), 3.0) + smoothstep(0.25, 0.0, d)) * min(vGlow, 1.6);
-        gl_FragColor = vec4(vec3(1.0, 0.9, 0.55) * a, a);
+        float core = smoothstep(0.25 - vBig * 0.08, 0.0, d);
+        float halo = pow(max(1.0 - d, 0.0), 3.0 - vBig * 1.2);
+        float a = (halo + core) * min(vGlow, 1.6) * (1.0 + vBig * 0.6) * (1.0 + uFire * 0.5);
+        vec3 col = mix(vec3(1.0, 0.9, 0.55), vec3(1.0, 0.8, 0.38), vBig);
+        // firebending: the two dragons glow ember-red and gold
+        vec3 ember = mix(vec3(1.0, 0.32, 0.1), vec3(1.0, 0.72, 0.2), vGroup);
+        col = mix(col, ember, uFire);
+        gl_FragColor = vec4(col * a, a);
       }`,
   });
   const points = new THREE.Points(geo, mat);
   points.frustumCulled = false;
 
+  // element effects (set by avatar.js): fire = dragon dance, gust = swirl
+  let fx = { fire: 0, gust: 0, halfW: 1 };
+  const half = Math.ceil(count / 2);
+
   return {
     points,
+    setEffects(e) { fx = e; },
     // mouse: cursor position in this layer's coordinates, or null
     update(dt, t, mouse) {
       dt = Math.min(dt, 0.05);
+      // the two fire dragons: each firefly takes a spot along one of two
+      // sinuous paths that chase each other through the sky
+      const dragon = (i) => {
+        const g = i % 2, s = Math.floor(i / 2) / half; // s: 0 = head ... 1 = tail
+        const u = t * 0.9 - s * 2.4 + g * Math.PI;
+        return {
+          x: Math.sin(u) * fx.halfW * 0.62,
+          y: 0.08 + Math.sin(u * 2.0 + g * 1.3) * 0.08 + Math.cos(u * 0.5) * 0.04,
+        };
+      };
       flies.forEach((f, i) => {
         if (f.state === "caught") {
           // flash, float up a little and fade out
@@ -73,6 +103,17 @@ export function createFireflies(uniforms, hillY, count = 70) {
           const tx = f.home.x + Math.sin(t * 0.23 + f.s) * 0.05 + Math.sin(t * 0.7 + f.s * 2) * 0.012;
           const ty = f.home.y + Math.cos(t * 0.31 + f.s * 1.3) * 0.03;
           let ax = (tx - f.x) * 1.2, ay = (ty - f.y) * 1.2;
+          if (fx.fire > 0.01) {
+            const d = dragon(i);
+            ax += (d.x - f.x) * 14 * fx.fire - f.vx * 3 * fx.fire;
+            ay += (d.y - f.y) * 14 * fx.fire - f.vy * 3 * fx.fire;
+          }
+          if (fx.gust > 0.01) {
+            // air: a whirlwind spins everything around the middle of the scene
+            const dx = f.x, dy = f.y + 0.12, r = Math.hypot(dx, dy) + 0.05;
+            ax += (-dy / r) * 3.5 * fx.gust + (-dx / r) * 0.6 * fx.gust;
+            ay += (dx / r) * 3.5 * fx.gust + (-dy / r) * 0.6 * fx.gust;
+          }
           // curious about the cursor: drift toward it, but keep a little distance
           if (mouse) {
             const dx = mouse.x - f.x, dy = mouse.y - f.y, d = Math.hypot(dx, dy);

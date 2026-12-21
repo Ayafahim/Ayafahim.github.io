@@ -1,5 +1,7 @@
 import * as THREE from "three";
 import { createFireflies, createSpirits } from "./creatures.js";
+import { createPond } from "./pond.js";
+import { createAvatarExtras } from "./avatar.js";
 
 /* =========================================================
    THE NIGHT SCENE
@@ -53,7 +55,9 @@ function makeSky(uniforms) {
       // uDusk: 1 = early evening (brighter, warmer), 0 = deep night
       // uIntro: 0 -> 1 as the opening animation plays (stars appear one by one)
       // uDomain: 0 -> 1 during the Domain Expansion easter egg
-      uniform float uTime, uRain, uDusk, uIntro, uDomain, uCamY;
+      // uWave: 0 -> 1 while a waterbending wave of moonlight crosses the sky (-1 = off)
+      // uFire: 0 -> 1 while firebending warms the sky
+      uniform float uTime, uRain, uDusk, uIntro, uDomain, uCamY, uWave, uFire;
       varying vec2 vP;
       ${NOISE}
 
@@ -141,6 +145,16 @@ function makeSky(uniforms) {
 
         // rain makes the night greyer and moodier
         c = mix(c, vec3(0.12, 0.13, 0.22) * (0.6 + 0.4 * smoothstep(1.2, -0.3, y)), uRain * 0.35);
+
+        // WATER: a soft wave of moonlight sweeps across the sky from left to right
+        if (uWave >= 0.0) {
+          float wx = mix(-2.2, 2.2, uWave);
+          float curve = wx + sin(y * 6.0 + uTime * 2.0) * 0.06;
+          float band = exp(-pow((x - curve) * 5.0, 2.0)) * sin(uWave * 3.14159);
+          c += vec3(0.45, 0.7, 1.0) * band * 0.35 * smoothstep(-0.2, 0.3, y);
+        }
+        // FIRE: the horizon glows like embers
+        c += vec3(0.4, 0.1, 0.02) * uFire * smoothstep(0.5, -0.25, y) * 0.6;
 
         // DOMAIN EXPANSION: an infinite starry void that swirls around the centre
         if (uDomain > 0.001) {
@@ -419,7 +433,7 @@ function makeGrass(uniforms, { hill, count, minH, maxH, width, depth, base, tipA
     },
     vertexShader: /* glsl */ `
       attribute vec3 aOffset; attribute vec3 aExtra;
-      uniform float uTime, uWind, uWidth;
+      uniform float uTime, uWind, uWidth, uGust;
       uniform vec2 uMouse;
       varying float vY; varying float vShade;
       void main() {
@@ -431,6 +445,8 @@ function makeGrass(uniforms, { hill, count, minH, maxH, width, depth, base, tipA
         float d = distance(basePos, uMouse);
         float push = smoothstep(0.13, 0.0, d) * sign(basePos.x - uMouse.x);
         float bend = (lean * 0.35 + wind * 0.55 + push * 1.5) * h;
+        // AIR: a big gust flattens the grass to the left in a rolling wave
+        bend -= uGust * h * (1.6 + 0.6 * sin(uTime * 6.0 + aOffset.x * 9.0));
         float curve = y * y;
         vec3 p = vec3(aOffset.x + position.x * uWidth + bend * curve,
                       aOffset.y + y * h * (1.0 - 0.25 * abs(push)), 0.0);
@@ -543,6 +559,9 @@ export function createScene(canvas) {
     uIntro: { value: 0 },   // driven by the opening animation
     uDomain: { value: 0 },  // driven by the Domain Expansion easter egg
     uMoonPhase: { value: 0.5 }, // 0 = new, 0.5 = full, 1 = new again (real phase tonight)
+    uWave: { value: -1 },   // the four elements (avatar.js)
+    uFire: { value: 0 },
+    uGust: { value: 0 },
   };
 
   const sky = makeSky(uniforms);
@@ -604,6 +623,19 @@ export function createScene(canvas) {
 
   scene.add(sky, moon, back, front, fireflies, rain);
 
+  // Avatar: the Tui and La koi pond sits on the front hill, the ribbon of
+  // bent water floats above it, and avatar.js adds the bison, lanterns and elements
+  const pond = createPond(uniforms);
+  pond.group.position.z = 0.025;
+  front.add(pond.group);
+  pond.ribbon.position.z = 0.04;
+  front.add(pond.ribbon);
+  let blocked = () => false;
+  const avatar = createAvatarExtras({
+    scene, sky, back, front, moon, uniforms, fireflies: ff, pond, backHillY, frontHillY,
+    isBlocked: () => blocked(),
+  });
+
   let halfW = 1;
   function resize() {
     const w = window.innerWidth, h = window.innerHeight;
@@ -626,6 +658,10 @@ export function createScene(canvas) {
       // the big foreground tree would sit behind the text on narrow screens
       tr.visible = !(mobile && tr.userData.spec.layer === front);
     }
+    // the pond needs room below the text; on phones the buttons live there, so it hides
+    const px = halfW * 0.3;
+    pond.layout(px, frontHillY(px) - 0.1, 1, !mobile);
+    avatar.layout(halfW, mobile);
   }
   resize();
 
@@ -641,6 +677,15 @@ export function createScene(canvas) {
     // clicks: world coordinates -> did we catch a firefly / poke a spirit?
     catchFirefly(x, y) { return ff.catchAt(x - front.position.x, y); },
     pokeSpirit(x, y) { return spirits.clickAt(x - front.position.x, y); },
+    // the koi pond: ripples and waterbending (world coordinates)
+    pondHit(x, y) { return pond.hit(x - front.position.x, y); },
+    ripple(x, y) { pond.ripple(x - front.position.x, y); },
+    startBend(x, y) { pond.startBend(x - front.position.x, y); },
+    bendTo(x, y) { pond.bendTo(x - front.position.x, y); },
+    endBend() { pond.endBend(); },
+    // the four elements
+    bendElement(name) { avatar.trigger(name); },
+    setBlocked(fn) { blocked = fn; },
     // mouseWorld: the cursor in world units, or null when there is no cursor
     update(t, camY, mouse, mouseWorld) {
       animateMoon(moon, t, moonHover);
@@ -663,6 +708,8 @@ export function createScene(canvas) {
       const local = mouseWorld ? { x: mouseWorld.x - front.position.x, y: mouseWorld.y } : null;
       ff.update(dt, t, local);
       spirits.update(dt, t, local);
+      pond.update(dt, t, local);
+      avatar.update(dt, t);
     },
     render() { renderer.render(scene, camera); },
   };
