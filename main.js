@@ -136,14 +136,37 @@ window.addEventListener("keydown", (e) => {
   if (typed === "domain" && !panels.isOpen) { typed = ""; domain.trigger(true); }
 });
 
-/* ---------- Scroll = look up ---------- */
+/* ---------- Looking up ----------
+   Like tilting your head: scroll UP (or swipe DOWN on a phone, or press ↑)
+   to look higher into the sky, and scroll down to come back to the hills. */
 const hero = document.getElementById("hero");
 const hint = document.getElementById("hint");
-let camY = 0;
-function scrollTarget() {
-  const max = document.documentElement.scrollHeight - innerHeight;
-  return max > 0 ? (scrollY / max) * 1.05 : 0;
-}
+const LOOK_MAX = 1.05;
+let camY = 0, look = 0;
+const lookBy = (d) => { look = THREE.MathUtils.clamp(look + d, 0, LOOK_MAX); };
+const inPanel = (e) => e.target.closest?.(".panel-backdrop");
+
+window.addEventListener("wheel", (e) => {
+  if (inPanel(e) || domain.active) return; // let panels scroll their own text
+  const px = e.deltaY * (e.deltaMode === 1 ? 40 : e.deltaMode === 2 ? innerHeight : 1);
+  lookBy(-px / 1400);
+}, { passive: true });
+
+let touchY = null;
+window.addEventListener("touchstart", (e) => { touchY = inPanel(e) ? null : e.touches[0].clientY; }, { passive: true });
+window.addEventListener("touchmove", (e) => {
+  if (touchY === null) return;
+  const y = e.touches[0].clientY;
+  lookBy(((y - touchY) / innerHeight) * 1.3); // drag the sky down to see above
+  touchY = y;
+}, { passive: true });
+window.addEventListener("touchend", () => { touchY = null; });
+
+window.addEventListener("keydown", (e) => {
+  if (panels.isOpen) return;
+  const step = { ArrowUp: 0.15, PageUp: 0.5, ArrowDown: -0.15, PageDown: -0.5, Home: -LOOK_MAX, End: LOOK_MAX }[e.key];
+  if (step !== undefined) { e.preventDefault(); lookBy(step); }
+});
 
 /* ---------- Rain + sound toggles ---------- */
 let rainOn = false, soundOn = false, rainTouched = false;
@@ -217,7 +240,7 @@ function frame() {
 
   domain.update(dt);
 
-  camY += (scrollTarget() - camY) * 0.08;
+  camY += (look - camY) * 0.08;
   hero.style.opacity = Math.max(0, 1 - camY * 3);
   hint.style.visibility = camY > 0.15 ? "hidden" : "";
 
