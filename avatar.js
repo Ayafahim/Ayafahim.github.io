@@ -17,7 +17,7 @@ const CIRCLE = new THREE.CircleGeometry(1, 28);
    tools/trace_silhouette.py (see appa-outline.js), then mirrored so he
    faces the way he flies. A lighter copy sits just behind it toward the
    moon, so a thin moonlit rim shows along his edge. */
-function makeBison() {
+function makeBison(uniforms) {
   const g = new THREE.Group();
   const WIDTH = 0.13; // scene units, before the layout scale
   const shape = new THREE.Shape();
@@ -26,11 +26,31 @@ function makeBison() {
     i ? shape.lineTo(px, py) : shape.moveTo(px, py);
   });
   const geo = new THREE.ShapeGeometry(shape);
-  const rim = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: 0x3f3878 }));
+
+  // THE TAIL: the back part of the outline bends up and down in a slow,
+  // smooth wave, like Appa paddling the air. The bend grows gradually from
+  // the rump to the tip, so the tail never looks hinged, and his back feet
+  // are left alone.
+  const tailMaterial = (hex) => new THREE.ShaderMaterial({
+    uniforms: { uTime: uniforms.uTime, uW: { value: WIDTH }, uColor: { value: new THREE.Color(hex).convertLinearToSRGB() } },
+    vertexShader: /* glsl */ `
+      uniform float uTime, uW;
+      void main() {
+        vec3 p = position;
+        float u = clamp((p.x / uW - 0.15) / 0.35, 0.0, 1.0);   // 0 at the rump, 1 at the tail tip
+        float s = u * u * (3.0 - 2.0 * u);                      // ease in, so the bend starts softly
+        s *= smoothstep(-0.215, -0.17, p.y / uW);               // keep the back feet still
+        float wave = sin(uTime * 1.7 - u * 2.0) + 0.22 * sin(uTime * 3.1 - u * 3.2 + 1.0);
+        p.y += wave * s * uW * 0.05;
+        p.x -= s * s * abs(wave) * uW * 0.006;                  // the tip pulls in a touch as it lifts
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
+      }`,
+    fragmentShader: `uniform vec3 uColor; void main(){ gl_FragColor = vec4(uColor, 1.0); }`,
+  });
+  const rim = new THREE.Mesh(geo, tailMaterial(0x3f3878));
   rim.position.set(0.0011, 0.0011, -0.0005);
-  const body = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: 0x15143a }));
+  const body = new THREE.Mesh(geo, tailMaterial(0x15143a));
   g.add(rim, body);
-  // no separate tail or legs: the traced outline is one piece
   g.userData = { tail: new THREE.Group(), legs: [] };
   return g;
 }
@@ -117,7 +137,7 @@ function makePillar() {
 export function createAvatarExtras(env) {
   const { scene, sky, back, front, moon, uniforms, fireflies, pond, backHillY, frontHillY } = env;
 
-  const bison = makeBison();
+  const bison = makeBison(uniforms);
   bison.position.z = -8.5; // in front of the moon, behind the constellations
   bison.visible = false;
   scene.add(bison);
