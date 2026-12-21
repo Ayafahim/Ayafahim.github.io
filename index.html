@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Under the Aurora</title>
+  <meta name="description" content="Personal portfolio — explore the night sky" />
+  <meta name="theme-color" content="#070a24" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Quicksand:wght@400;500;600;700&family=Zen+Maru+Gothic:wght@500&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css" />
+  <script type="importmap">
+    { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js" } }
+  </script>
+</head>
+<body>
+  <canvas id="sky" aria-hidden="true"></canvas>
+
+  <!-- Everything below floats on top of the 3D sky -->
+  <div class="ui">
+    <nav class="topnav" aria-label="Main">
+      <button data-open="about">about</button>
+      <button data-open="projects">projects</button>
+      <button data-open="music">music</button>
+      <button data-open="contact">contact</button>
+    </nav>
+
+    <div class="toggles">
+      <button id="rain-toggle" class="pill" aria-pressed="false">🌧 rain: off</button>
+      <button id="sound-toggle" class="pill" aria-pressed="false">🔇 sound: off</button>
+      <button id="music-toggle" class="pill" aria-pressed="false">♪ music: off</button>
+    </div>
+
+    <header class="hero" id="hero">
+      <div class="kana" id="hero-kana"></div>
+      <h1 id="hero-name"></h1>
+      <p id="hero-tagline"></p>
+      <p class="live-status" id="live-status"></p>
+    </header>
+
+    <!-- appears after you catch your first firefly -->
+    <div class="firefly-count" id="firefly-count" hidden></div>
+
+    <!-- constellation names; positioned by the scene every frame -->
+    <div id="labels" aria-hidden="true"></div>
+    <div id="tooltip" class="tooltip" hidden></div>
+
+    <div class="hint" id="hint">scroll to look up ↑ · hover the stars · click the moon</div>
+  </div>
+
+  <!-- Frosted panel for about / projects / music / contact -->
+  <div class="panel-backdrop" id="panel-backdrop" hidden>
+    <div class="panel" role="dialog" aria-modal="true" aria-labelledby="panel-title">
+      <button class="panel-close" id="panel-close" aria-label="Close">✕</button>
+      <div id="panel-body"></div>
+    </div>
+  </div>
+
+  <!-- Domain Expansion easter egg (click the moon 5 times, or type "domain") -->
+  <div class="domain" id="domain" hidden aria-live="polite">
+    <div class="domain-rings"><i></i><i></i><i></i></div>
+    <div class="domain-text">
+      <div class="domain-jp">領域展開</div>
+      <div class="domain-title">Domain Expansion</div>
+      <div class="domain-name">Infinite Sky</div>
+    </div>
+  </div>
+
+  <!-- makes the page scrollable so you can "look up" -->
+  <div class="scroll-space" aria-hidden="true"></div>
+
+  <script type="module" src="main.js"></script>
+</body>
+</html>

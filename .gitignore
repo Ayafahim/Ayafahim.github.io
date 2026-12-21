@@ -1,0 +1,11 @@
+# editor / tool settings
+.claude/
+.vscode/
+.DS_Store
+Thumbs.db
+
+# early design mockups (not part of the site)
+mockups/
+
+# python cache from serve.py
+__pycache__/
